@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { supabase } from '../supabaseClient';
 import { 
   X, Calendar, Building2, Dumbbell, Plus, Trash2, 
@@ -10,6 +10,7 @@ import {
   setCachedData, 
   getCachedData 
 } from '../offlineStorage';
+import ExercisePickerModal from './ExercisePickerModal';
 
 function formatDateForInput(dateStr) {
   if (!dateStr) return new Date().toISOString().split('T')[0];
@@ -34,6 +35,11 @@ export default function WorkoutEditorModal({
   const [gymId, setGymId] = useState(session.gym_id || (gyms[0]?.id || ''));
   const [saving, setSaving] = useState(false);
   const [showAddExModal, setShowAddExModal] = useState(false);
+  const [availableExercises, setAvailableExercises] = useState(allExercises);
+
+  useEffect(() => {
+    setAvailableExercises(allExercises);
+  }, [allExercises]);
 
   // Agrupa as séries por exercício
   const [exerciseGroups, setExerciseGroups] = useState(() => {
@@ -481,39 +487,17 @@ export default function WorkoutEditorModal({
 
       </div>
 
-      {/* Modal para Escolher Exercício e Adicionar neste treino */}
+      {/* Modal Organizado para Escolher Exercício e Adicionar neste treino */}
       {showAddExModal && (
-        <div className="fixed inset-0 z-60 bg-black/80 flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-sm p-5 space-y-4 shadow-2xl max-h-[80vh] flex flex-col">
-            <div className="flex items-center justify-between">
-              <h4 className="font-bold text-white text-sm">Adicionar Exercício</h4>
-              <button onClick={() => setShowAddExModal(false)} className="text-slate-400 hover:text-white p-1">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="overflow-y-auto space-y-1.5 flex-1 pr-1">
-              {allExercises.length === 0 ? (
-                <p className="text-xs text-slate-500 text-center py-4">Nenhum exercício cadastrado.</p>
-              ) : (
-                allExercises.map(ex => (
-                  <button
-                    key={ex.id}
-                    type="button"
-                    onClick={() => handleAddExerciseToWorkout(ex)}
-                    className="w-full text-left p-2.5 rounded-xl bg-slate-950 border border-slate-800 hover:border-emerald-500/50 hover:bg-slate-800/50 transition flex items-center justify-between"
-                  >
-                    <div>
-                      <div className="text-xs font-bold text-white">{ex.name}</div>
-                      <div className="text-[10px] text-slate-400">{ex.muscle_group}</div>
-                    </div>
-                    <Plus className="w-4 h-4 text-emerald-400" />
-                  </button>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
+        <ExercisePickerModal
+          exercises={availableExercises}
+          selectedExerciseIds={exerciseGroups.map(g => g.exercise?.id).filter(Boolean)}
+          profileId={profile?.id}
+          title="Adicionar Exercício ao Treino"
+          onSelect={(ex) => handleAddExerciseToWorkout(ex)}
+          onExerciseCreated={(newEx) => setAvailableExercises(prev => [...prev, newEx])}
+          onClose={() => setShowAddExModal(false)}
+        />
       )}
     </div>
   );

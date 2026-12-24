@@ -14,6 +14,7 @@ import {
   queueOfflineWorkout, 
   getPendingWorkouts 
 } from '../offlineStorage';
+import ExercisePickerModal from './ExercisePickerModal';
 
 export default function ActiveWorkout({ 
   profile, 
@@ -48,9 +49,6 @@ export default function ActiveWorkout({
 
   // Modais de suporte
   const [showAddExerciseModal, setShowAddExerciseModal] = useState(false);
-  const [newExerciseName, setNewExerciseName] = useState('');
-  const [newExerciseMuscle, setNewExerciseMuscle] = useState('Peito');
-  const [newExerciseType, setNewExerciseType] = useState('machine');
 
   // Modal de Edição de Exercício Durante o Treino
   const [editingExerciseIdx, setEditingExerciseIdx] = useState(null);
@@ -448,44 +446,6 @@ export default function ActiveWorkout({
       alert('Erro ao atualizar exercício.');
     } finally {
       setSavingEditEx(false);
-    }
-  }
-
-  // Criar novo exercício do zero e já adicionar na sessão
-  async function handleCreateNewExercise(e) {
-    e.preventDefault();
-    if (!newExerciseName.trim()) return;
-
-    try {
-      const cleanName = newExerciseName.trim();
-      // Verifica se já existe um exercício com este mesmo nome (evita duplicatas acidentais)
-      const existing = allExercises.find(
-        ex => ex.name.toLowerCase().trim() === cleanName.toLowerCase()
-      );
-
-      if (existing) {
-        handleAddExerciseToSession(existing);
-        setNewExerciseName('');
-        return;
-      }
-
-      const { data, error } = await supabase
-        .from('exercises')
-        .insert([{
-          profile_id: profile.id,
-          name: cleanName,
-          muscle_group: newExerciseMuscle,
-          type: newExerciseType
-        }])
-        .select()
-        .single();
-
-      if (error) throw error;
-      setAllExercises(prev => [...prev, data]);
-      handleAddExerciseToSession(data);
-      setNewExerciseName('');
-    } catch (err) {
-      console.error('Erro ao criar exercício:', err);
     }
   }
 
@@ -1417,88 +1377,17 @@ export default function ActiveWorkout({
         </div>
       )}
 
-      {/* Modal: Escolher ou Criar Exercício Avulso */}
+      {/* Modal Organizado: Escolher ou Criar Exercício Avulso */}
       {showAddExerciseModal && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-slate-900 border border-slate-800 w-full max-w-md rounded-t-3xl sm:rounded-3xl p-6 shadow-2xl max-h-[85vh] flex flex-col">
-            <div className="flex items-center justify-between mb-2">
-              <h3 className="text-base font-bold text-white">Adicionar Exercício</h3>
-              <button onClick={() => setShowAddExerciseModal(false)} className="p-1.5 text-slate-400 hover:text-white rounded-xl">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <p className="text-xs text-slate-400 mb-4">Escolha um existente ou cadastre um novo na hora.</p>
-
-            {/* Criar Rápido */}
-            <form onSubmit={handleCreateNewExercise} className="mb-4 bg-slate-950 p-3 rounded-2xl border border-slate-800 space-y-2">
-              <span className="text-[11px] font-bold text-slate-400 block">Cadastrar Novo:</span>
-              <input
-                type="text"
-                placeholder="Nome (ex: Paralelas na Barra)"
-                value={newExerciseName}
-                onChange={e => setNewExerciseName(e.target.value)}
-                className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500"
-              />
-              <div className="grid grid-cols-2 gap-2">
-                <select
-                  value={newExerciseMuscle}
-                  onChange={e => setNewExerciseMuscle(e.target.value)}
-                  className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
-                >
-                  <option value="Peito">Peito</option>
-                  <option value="Costas">Costas</option>
-                  <option value="Pernas">Pernas</option>
-                  <option value="Ombros">Ombros</option>
-                  <option value="Bíceps">Bíceps</option>
-                  <option value="Tríceps">Tríceps</option>
-                  <option value="Abdômen">Abdômen</option>
-                </select>
-
-                <select
-                  value={newExerciseType}
-                  onChange={e => setNewExerciseType(e.target.value)}
-                  className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
-                >
-                  <option value="machine">⚙️ Máquina / Polia</option>
-                  <option value="free_weight">🏋️ Peso Livre</option>
-                  <option value="bodyweight">🤸 Peso Corporal</option>
-                </select>
-              </div>
-
-              <button
-                type="submit"
-                disabled={!newExerciseName.trim()}
-                className="w-full py-2 bg-emerald-500 disabled:opacity-50 text-slate-950 font-bold rounded-xl text-xs"
-              >
-                Criar e Adicionar
-              </button>
-            </form>
-
-            {/* Lista dos Existentes */}
-            <span className="text-[11px] font-bold text-slate-400 mb-2 block">Ou escolha da lista:</span>
-            <div className="flex-1 overflow-y-auto space-y-1.5 pr-1">
-              {allExercises.map(ex => (
-                <button
-                  key={ex.id}
-                  onClick={() => handleAddExerciseToSession(ex)}
-                  className="w-full text-left p-3 rounded-2xl bg-slate-950 hover:bg-slate-800 border border-slate-800/80 flex items-center justify-between text-xs text-slate-200 transition"
-                >
-                  <span className="font-semibold">{ex.name}</span>
-                  <span className="text-[10px] text-slate-500">
-                    {ex.muscle_group} • {ex.type === 'machine' ? 'Máquina' : ex.type === 'bodyweight' ? 'Corporal' : 'Livre'}
-                  </span>
-                </button>
-              ))}
-            </div>
-
-            <button
-              onClick={() => setShowAddExerciseModal(false)}
-              className="mt-4 w-full py-2.5 bg-slate-800 rounded-xl text-xs text-slate-400 hover:text-white"
-            >
-              Fechar
-            </button>
-          </div>
-        </div>
+        <ExercisePickerModal
+          exercises={allExercises}
+          selectedExerciseIds={sessionExercises.map(item => item.exercise?.id).filter(Boolean)}
+          profileId={profile.id}
+          title="Adicionar Exercício ao Treino"
+          onSelect={(ex) => handleAddExerciseToSession(ex)}
+          onExerciseCreated={(newEx) => setAllExercises(prev => [...prev, newEx])}
+          onClose={() => setShowAddExerciseModal(false)}
+        />
       )}
     </div>
   );

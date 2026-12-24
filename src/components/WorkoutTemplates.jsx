@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { supabase } from '../supabaseClient';
 import { Plus, Trash2, Edit2, ClipboardList, Dumbbell, Check, X } from 'lucide-react';
 import { getCachedData, setCachedData } from '../offlineStorage';
+import ExercisePickerModal from './ExercisePickerModal';
 
 export default function WorkoutTemplates({ profile }) {
   const [templates, setTemplates] = useState([]);
@@ -14,11 +15,8 @@ export default function WorkoutTemplates({ profile }) {
   const [selectedTemplate, setSelectedTemplate] = useState(null);
   const [templateExercises, setTemplateExercises] = useState([]); // [{ exercise_id, default_sets }]
 
-  // Criar exercício novo rápido no modal
-  const [showNewExerciseInput, setShowNewExerciseInput] = useState(false);
-  const [newExName, setNewExName] = useState('');
-  const [newExMuscle, setNewExMuscle] = useState('Peito');
-  const [newExType, setNewExType] = useState('free_weight');
+  // Seletor organizado de exercício na ficha
+  const [showExercisePicker, setShowExercisePicker] = useState(false);
 
   useEffect(() => {
     loadData();
@@ -111,30 +109,6 @@ export default function WorkoutTemplates({ profile }) {
 
   function handleRemoveExerciseFromForm(index) {
     setTemplateExercises(prev => prev.filter((_, idx) => idx !== index));
-  }
-
-  async function handleCreateNewExerciseDirectly(e) {
-    e.preventDefault();
-    if (!newExName.trim()) return;
-    try {
-      const { data, error } = await supabase
-        .from('exercises')
-        .insert([{
-          profile_id: profile.id,
-          name: newExName.trim(),
-          muscle_group: newExMuscle,
-          type: newExType
-        }])
-        .select()
-        .single();
-      if (error) throw error;
-      setExercises(prev => [...prev, data]);
-      handleAddExerciseToForm(data.id);
-      setNewExName('');
-      setShowNewExerciseInput(false);
-    } catch (err) {
-      console.error('Erro ao cadastrar exercício:', err);
-    }
   }
 
   async function handleSaveTemplate(e) {
@@ -352,76 +326,14 @@ export default function WorkoutTemplates({ profile }) {
                   })}
                 </div>
 
-                {/* Seletor para adicionar exercício à ficha */}
-                <div className="space-y-2">
-                  <select
-                    onChange={e => {
-                      handleAddExerciseToForm(e.target.value);
-                      e.target.value = '';
-                    }}
-                    defaultValue=""
-                    className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-slate-300 focus:outline-none focus:border-emerald-500"
-                  >
-                    <option value="" disabled>+ Selecionar exercício para adicionar...</option>
-                    {exercises.map(e => (
-                      <option key={e.id} value={e.id}>
-                        {e.name} ({e.muscle_group} - {e.type === 'machine' ? 'Máquina' : e.type === 'bodyweight' ? 'Corporal' : 'Livre'})
-                      </option>
-                    ))}
-                  </select>
-
-                  <button
-                    type="button"
-                    onClick={() => setShowNewExerciseInput(!showNewExerciseInput)}
-                    className="text-[11px] text-emerald-400 hover:underline block"
-                  >
-                    {showNewExerciseInput ? 'Fechar cadastro rápido' : '+ Criar um novo exercício que não está na lista'}
-                  </button>
-
-                  {/* Formulário para cadastrar novo exercício */}
-                  {showNewExerciseInput && (
-                    <div className="bg-slate-950 p-3 rounded-2xl border border-slate-800 space-y-2 mt-2">
-                      <input
-                        type="text"
-                        placeholder="Nome do novo exercício"
-                        value={newExName}
-                        onChange={e => setNewExName(e.target.value)}
-                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
-                      />
-                      <div className="grid grid-cols-2 gap-2">
-                        <select
-                          value={newExMuscle}
-                          onChange={e => setNewExMuscle(e.target.value)}
-                          className="bg-slate-900 border border-slate-700 rounded-xl px-2 py-1.5 text-xs text-white"
-                        >
-                          <option value="Peito">Peito</option>
-                          <option value="Costas">Costas</option>
-                          <option value="Pernas">Pernas</option>
-                          <option value="Ombros">Ombros</option>
-                          <option value="Bíceps">Bíceps</option>
-                          <option value="Tríceps">Tríceps</option>
-                          <option value="Abdômen">Abdômen</option>
-                        </select>
-                        <select
-                          value={newExType}
-                          onChange={e => setNewExType(e.target.value)}
-                          className="bg-slate-900 border border-slate-700 rounded-xl px-2 py-1.5 text-xs text-white"
-                        >
-                          <option value="free_weight">🏋️ Peso Livre</option>
-                          <option value="machine">⚙️ Máquina</option>
-                          <option value="bodyweight">🤸 Peso Corporal</option>
-                        </select>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={handleCreateNewExerciseDirectly}
-                        className="w-full py-1.5 bg-emerald-500 font-bold text-slate-950 text-xs rounded-xl"
-                      >
-                        Salvar e Adicionar à Ficha
-                      </button>
-                    </div>
-                  )}
-                </div>
+                {/* Seletor organizado para adicionar exercício à ficha */}
+                <button
+                  type="button"
+                  onClick={() => setShowExercisePicker(true)}
+                  className="w-full py-3 bg-slate-950 hover:bg-slate-800/80 border border-dashed border-emerald-500/40 rounded-2xl text-xs font-bold text-emerald-400 flex items-center justify-center gap-1.5 transition"
+                >
+                  <Plus className="w-4 h-4" /> Adicionar Exercício à Ficha
+                </button>
               </div>
 
               <div className="pt-3 border-t border-slate-800 flex gap-3">
@@ -442,6 +354,22 @@ export default function WorkoutTemplates({ profile }) {
             </form>
           </div>
         </div>
+      )}
+
+      {/* Modal Organizado de Seleção de Exercício para Ficha */}
+      {showExercisePicker && (
+        <ExercisePickerModal
+          exercises={exercises}
+          selectedExerciseIds={templateExercises.map(t => t.exercise_id)}
+          profileId={profile.id}
+          title="Adicionar Exercício à Ficha"
+          onSelect={(ex) => {
+            handleAddExerciseToForm(ex.id);
+            setShowExercisePicker(false);
+          }}
+          onExerciseCreated={(newEx) => setExercises(prev => [...prev, newEx])}
+          onClose={() => setShowExercisePicker(false)}
+        />
       )}
     </div>
   );
